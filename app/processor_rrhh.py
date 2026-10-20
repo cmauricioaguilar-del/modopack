@@ -177,11 +177,13 @@ def _mes_anio_desde_nombre(nombre: str, carpeta: str = ""):
             if re.search(rf"(?<![A-Z]){ab}", n):
                 mes = num
                 break
-    # 3) Número de mes al inicio del nombre (04 REM ...)
+    # 3) Número de mes en cualquier posición del nombre (04 REM ..., REM_09_2026, ...)
     if mes is None:
-        m_num = re.match(r"(\d{1,2})\b", n)
-        if m_num and 1 <= int(m_num.group(1)) <= 12:
-            mes = int(m_num.group(1))
+        for m_num in re.finditer(r"(?<!\d)(\d{1,2})(?!\d)", n):
+            val = int(m_num.group(1))
+            if 1 <= val <= 12:
+                mes = val
+                break
 
     # Año: 4 dígitos en el nombre tiene prioridad
     anio = None
