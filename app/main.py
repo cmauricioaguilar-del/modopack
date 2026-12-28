@@ -402,6 +402,67 @@ def grafico_barras_h(df_rank, entidad_col, chart_key, valor_col="monto_neto"):
     st.plotly_chart(fig, use_container_width=True)
 
 
+def grafico_lineas_tendencia(pv_v, pv_c):
+    anios = sorted(pv_v.columns.tolist())
+    labels, vals_v, vals_c = [], [], []
+    for a in anios:
+        for m in MESES:
+            if m in pv_v.index:
+                labels.append(f"{m} '{str(a)[2:]}")
+                vals_v.append(float(pv_v.loc[m, a]) if a in pv_v.columns else 0.0)
+                vals_c.append(float(pv_c.loc[m, a]) if a in pv_c.columns else 0.0)
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=labels, y=vals_v, name="Ventas",
+        mode="lines+markers",
+        line=dict(color="#1f77b4", width=2),
+        marker=dict(size=5),
+    ))
+    fig.add_trace(go.Scatter(
+        x=labels, y=vals_c, name="Compras",
+        mode="lines+markers",
+        line=dict(color="#ff7f0e", width=2),
+        marker=dict(size=5),
+    ))
+    fig.update_layout(
+        yaxis_tickformat="$,.0f",
+        height=350,
+        margin=dict(t=20, b=20),
+        hovermode="x unified",
+        legend=dict(orientation="h", y=1.05, x=1, xanchor="right"),
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+
+def grafico_flujos_tramos(df_cobrar, df_deudas):
+    sumas_c = [df_cobrar[t].sum() if not df_cobrar.empty else 0 for t in TRAMOS]
+    sumas_d = [df_deudas[t].sum() if not df_deudas.empty else 0 for t in TRAMOS]
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        name="Por Cobrar",
+        x=TRAMOS_LABEL,
+        y=sumas_c,
+        marker_color="#1f77b4",
+        text=[f"${v:,.0f}" for v in sumas_c],
+        textposition="outside",
+    ))
+    fig.add_trace(go.Bar(
+        name="Por Pagar",
+        x=TRAMOS_LABEL,
+        y=sumas_d,
+        marker_color="#ff7f0e",
+        text=[f"${v:,.0f}" for v in sumas_d],
+        textposition="outside",
+    ))
+    fig.update_layout(
+        barmode="group",
+        yaxis_tickformat="$,.0f",
+        height=380,
+        margin=dict(t=30, b=20),
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+
 def tabla_ranking(df_rank, entidad_col, label):
     t = df_rank[[entidad_col, "rut", "monto_neto", "pct"]].copy()
     t.columns = [label.capitalize(), "RUT", "Monto Neto", "% Total"]
@@ -599,6 +660,11 @@ def render_resumen(df_v, df_c, df_r, anios, rol="admin"):
             _tabla_concepto("📈 Ventas", pv_v, color_neg_es_malo=False)
         with col2:
             _tabla_concepto("📉 Compras", pv_c, color_neg_es_malo=True)
+
+    st.divider()
+    st.subheader("Evolución Ventas vs Compras")
+    if not pv_v.empty or not pv_c.empty:
+        grafico_lineas_tendencia(pv_v, pv_c)
 
 
 def _nombre_mes(n):
@@ -1105,6 +1171,10 @@ with tab_res:
     )
     st.divider()
     render_resumen(df_ventas, df_compras, df_rrhh, anios_sel, rol)
+    if not df_cobrar.empty or not df_deudas.empty:
+        st.divider()
+        st.subheader("Cartera: Por Cobrar vs Por Pagar por tramo")
+        grafico_flujos_tramos(df_cobrar, df_deudas)
 
 with tab_v:
     _boton_pdf(
